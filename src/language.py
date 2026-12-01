@@ -280,9 +280,21 @@ class Parser:
 
     def parse(self)->Expr:
         expr=None
-        if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH):
+        if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH, TokenType.EQUAL_EQUAL, TokenType.BANG_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL, TokenType.EQUAL):
             self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
             return expr, self.had_error
+        # if statement 
+        #if self.match(TokenType.VAR):
+        #    if self.peek().type == TokenType.IDENTIFIER:
+        #        expr = self.assignment()
+        #        self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
+        #        if self.had_error:
+        #            return expr, self.had_error
+        #        return expr, self.had_error
+        #    else:
+        #        self.report_error(self.previous(),f"missing identifier after {self.current}")
+        #        return expr, self.had_error
+
         if self.match(TokenType.PRINT):
                 self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after 'print'.")
                 expr = self.expression()
@@ -302,10 +314,12 @@ class Parser:
         return expr, self.had_error
 
     def expression(self) -> Expr:
-        if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH):
-                self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
-                return
+        if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH, TokenType.EQUAL_EQUAL, TokenType.BANG_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL, TokenType.EQUAL):
+            self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
+            return
         return self.equality()
+
+    
 
     def equality(self)-> Expr:
         expr = self.comparison()
@@ -635,6 +649,8 @@ class Interpreter:
         #    self.had_error = True
         #    return
 
+        # dictionary to store variables
+
         evaluator=Evaluator()
 
         for stmt_tokens in statements_tokens:
@@ -642,7 +658,7 @@ class Interpreter:
             ast_tree, parse_error = parser.parse()
 
             if not parse_error and ast_tree is not None:
-                # Uncomment below to inspect real-time AST structures:
+                
                 # print(f"AST Layout Structure: {printer.print(ast_structure)}")
                 evaluator.evaluate(ast_tree)
 
