@@ -264,6 +264,36 @@ class PrintNode(Expr):
     def accept(self, visitor):
         return visitor.visit_print_expr(self)
 
+class Assign(Expr):
+    def __init__(self, name, value):
+        self.name = name
+        self.value = value
+
+    def accept(self, visitor):
+        return visitor.visit_assign_expr(self)
+
+class Block(Expr):
+    def __init__(self, statements):
+        self.list = statements
+
+    def accept(self, visitor):
+        return visitor.visit_block_expr(self)
+
+class If(Expr):
+    def __init__(self, thenbranch, elsebranch, condition):
+        self.thenbranch = thenbranch
+        self.elsebranch = elsebranch
+        self.condition = condition
+
+    def accept(self, visitor):
+        return visitor.visit_if_expr(self)
+
+        
+
+
+
+        
+
 class Parser:
     def __init__(self, tokens: list[Token]):
         self.tokens = tokens
@@ -272,46 +302,105 @@ class Parser:
         self.had_error=False
         self.total = 0
 
+    def parse(self):
+
+        statementlist = []
+        while self.peek().type != TokenType.EOF:
+            statementlist.append(self.statement())
+        return statementlist, self.had_error
+
+            #if token.type == TokenType.EOF:
+            #    if current_statement:
+            #        current_statement.append(Token(TokenType.EOF, "", None, token.line))
+            #         statements_tokens.append(current_statement)
+            #     break
+            # current_statement.append(token)
+            # if token.type == TokenType.SEMICOLON:
+            #     # Anchor synthetic EOF to the exact final line of this statement
+            #     current_statement.append(Token(TokenType.EOF, "", None, token.line))
+            #     statements_tokens.append(current_statement)
+            #     current_statement = []
+
 
 
     def report_error(self, token: Token, message: str):
             self.had_error = True
             print(f"Error: {message} on line [{token.line}] while parsing", file=sys.stderr)
 
-    def parse(self)->Expr:
+    def statement(self)->Expr:
         expr=None
         if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH, TokenType.EQUAL_EQUAL, TokenType.BANG_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL, TokenType.EQUAL):
             self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
-            return expr, self.had_error
+            return expr#, self.had_error
+        
         # if statement 
-        #if self.match(TokenType.VAR):
-        #    if self.peek().type == TokenType.IDENTIFIER:
-        #        expr = self.assignment()
-        #        self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
-        #        if self.had_error:
-        #            return expr, self.had_error
-        #        return expr, self.had_error
-        #    else:
-        #        self.report_error(self.previous(),f"missing identifier after {self.current}")
-        #        return expr, self.had_error
-
+        #if self.match(TokenType.IF):
+            # needs expression after if
+            # needs statement
+        
+        if self.match(TokenType.VAR):
+            if self.peek().type == TokenType.IDENTIFIER:
+                expr = self.assignment()
+                #print(expr)
+                self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
+                if self.had_error:
+                    return expr#, self.had_error
+                return expr#, self.had_error
+            else:
+                self.report_error(self.previous(),f"missing identifier after {self.current}")
+                return expr#, self.had_error
+        if self.match(TokenType.LEFT_BRACE):
+            statements = []
+            while self.peek().type != TokenType.RIGHT_BRACE:
+                if self.peek().type == TokenType.EOF:
+                    self.report_error(self.previous(),"Unclosed block")
+                    return
+                expr = self.statement()
+                statements.append(expr)
+           
+            self.consume(TokenType.RIGHT_BRACE, "unclosed block")  # Consume closing parenthesis
+            return Block(statements)
+            
+            
+        if self.peek().type == TokenType.RIGHT_BRACE:
+            self.report_error(self.previous(),"Unmatched closing brace } at token 0")
+            return
+        
         if self.match(TokenType.PRINT):
                 self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after 'print'.")
                 expr = self.expression()
                 self.consume(TokenType.RIGHT_PAREN, "Syntax error: Expect ')' after print expression.")
                 self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
-                return PrintNode(expr), self.had_error
+                return PrintNode(expr)#, self.had_error
         
         expr=self.expression()
         self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
         if self.had_error:
-            return expr, self.had_error
+            return expr#, self.had_error
         if not self.is_at_end() and self.peek().type == TokenType.RIGHT_PAREN:
             self.report_error(self.previous(),f"Unmatched right parenthesis at token {self.current}")
-            return expr, self.had_error
+            return expr#, self.had_error
         
         
-        return expr, self.had_error
+        return expr#, self.had_error
+
+    def assignment (self) -> Expr:
+        left = self.equality()
+        
+        
+        if self.match(TokenType.EQUAL):
+            equal = self.previous()
+            right = self.assignment()
+            if isinstance(left,Literal) and isinstance(left.value, Token):
+                return Assign(left, right)
+            else:
+                self.report_error(equal, f"Invalid assignment, not an identifier")
+                return
+        return left
+
+
+        
+
 
     def expression(self) -> Expr:
         if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH, TokenType.EQUAL_EQUAL, TokenType.BANG_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL, TokenType.EQUAL):
@@ -383,7 +472,7 @@ class Parser:
         if self.match(TokenType.NUMBER):
             return Literal(self.previous().literal)
         if self.match(TokenType.IDENTIFIER):
-            return Literal(self.previous().lexeme)
+            return Literal(self.previous())
         if self.match(TokenType.TRUE):
             return Literal(self.previous().lexeme)
         if self.match(TokenType.FALSE):
@@ -392,6 +481,7 @@ class Parser:
             return Literal(self.previous().literal)
         if self.match(TokenType.NIL):
             return Literal("Nil")
+        
         
         if self.match(TokenType.LEFT_PAREN):
             if self.peek().type == TokenType.RIGHT_PAREN:
@@ -448,7 +538,11 @@ class Parser:
         if self.check(type_): return self.advance()
         self.report_error(self.previous(),message)
 
-class Evaluator:
+class Evaluator():
+    def __init__(self, localglobal):
+        self.globals=localglobal
+        self.current=self.globals
+
     def evaluate(self, expr: Expr):
         try:
             return self._evaluate(expr)
@@ -462,6 +556,23 @@ class Evaluator:
 
         # Hard-coded routing based on node type
         if isinstance(expr, Literal):
+            
+            #print("12:",expr.value)
+
+            if isinstance(expr.value, Token) and expr.value.type == TokenType.IDENTIFIER:
+                #print(self.current)
+                current_local= self.current
+                while "parent" in current_local:
+                    
+                    if expr.value.lexeme in current_local:
+                        return current_local[expr.value.lexeme]
+                    else:
+                        current_local=current_local["parent"]
+                
+                
+                        
+                    
+                    
             return expr.value
 
         elif isinstance(expr, Grouping):
@@ -546,11 +657,34 @@ class Evaluator:
                     print(output)
                     return None
 
+        elif isinstance(expr, Assign):
+            value=self._evaluate(expr.value)
+            #print(value)
+            self.current[expr.name.value.lexeme]= value
+            #print(self.globals)
+            return None
+        
+        elif isinstance(expr, Block):
+            
+            block_env = {}
+            block_env ["parent"] = self.current
+            self.current = block_env
+            for statement in expr.list:
+
+                self._evaluate(statement)
+            self.current = self.current["parent"]
+            # restart evaluator with current globals?
+            # end of block
+            # self.globals = save
+            return None
+
+
         raise NotImplementedError(f"Unknown evaluation sequence path for node type: {type(expr)}")
 
 class AstPrinter:
     
-    def print(self, expr: Expr) -> str:
+    def print(self, expr) -> str:
+
         return expr.accept(self)
 
     def visit_binary_expr(self, expr: Binary) -> str:
@@ -578,6 +712,21 @@ class AstPrinter:
         else:
             print(str(value).lower() if isinstance(value, bool) else value)
         return None
+
+    def visit_assign_expr(self, expr: Assign) -> str:
+        #print(expr.value)
+        #print(expr.name)
+        return f"{expr.value.accept(self)} {expr.name.accept(self)}"
+
+    # def visit_block_expr(self, expr:Block) -> str:
+    #     stringvar=""
+    #     for statement in expr.list:
+    #         print("12:",statement)
+    #         stringvar += statement.accept(self)
+    #         stringvar += "\n"
+    #     return stringvar
+
+        
         
 
 
@@ -586,15 +735,7 @@ class Interpreter:
     def __init__(self):
         self.had_error = False
         self.printer = AstPrinter()
-        # Scope context defining what variables/classes eval() can access
-        self.environment = {
-            "TokenType": TokenType,
-            "Token": Token,
-            "Unary": Unary,
-            "Binary": Binary,
-            "Grouping": Grouping,
-            "Literal": Literal
-        }
+        self.globals = {"parent": None}
 
 
 
@@ -626,41 +767,42 @@ class Interpreter:
             self.had_error = True
             return
 
-        statements_tokens = []
-        current_statement = []
+        # statements_tokens = []
+        # current_statement = []
     
-        for token in tokens:
-            if token.type == TokenType.EOF:
-                if current_statement:
-                    current_statement.append(Token(TokenType.EOF, "", None, token.line))
-                    statements_tokens.append(current_statement)
-                break
-            current_statement.append(token)
-            if token.type == TokenType.SEMICOLON:
-                # Anchor synthetic EOF to the exact final line of this statement
-                current_statement.append(Token(TokenType.EOF, "", None, token.line))
-                statements_tokens.append(current_statement)
-                current_statement = []
+        # for token in tokens:
+        #     if token.type == TokenType.EOF:
+        #         if current_statement:
+        #             current_statement.append(Token(TokenType.EOF, "", None, token.line))
+        #             statements_tokens.append(current_statement)
+        #         break
+        #     current_statement.append(token)
+        #     if token.type == TokenType.SEMICOLON:
+        #         # Anchor synthetic EOF to the exact final line of this statement
+        #         current_statement.append(Token(TokenType.EOF, "", None, token.line))
+        #         statements_tokens.append(current_statement)
+        #         current_statement = []
 
 
         #parser=Parser(tokens)
-        #ast_tree, error_parser = parser.parse()
+        #st_tree, error_parser = parser.parse()
         #if error_parser:
         #    self.had_error = True
         #    return
 
         # dictionary to store variables
 
-        evaluator=Evaluator()
+        evaluator=Evaluator(self.globals)
 
-        for stmt_tokens in statements_tokens:
-            parser = Parser(stmt_tokens)
-            ast_tree, parse_error = parser.parse()
+        #for stmt_tokens in statements_tokens:
+        parser = Parser(tokens)
+        statementlist, parse_error = parser.parse()
+            #print(ast_tree)
 
-            if not parse_error and ast_tree is not None:
-                
-                # print(f"AST Layout Structure: {printer.print(ast_structure)}")
-                evaluator.evaluate(ast_tree)
+        if not parse_error and statementlist is not None:
+            for statement in statementlist:    
+                #print(f"AST Layout Structure: {self.printer.print(statement)}")
+                evaluator.evaluate(statement)
 
         #for token in tokens:
         #    print(token)
