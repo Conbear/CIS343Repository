@@ -2,10 +2,6 @@
 import sys
 from enum import Enum, auto
 
-
-def error():
-    print("Error")
-
 class TokenType(Enum):
     LEFT_PAREN = auto()
     RIGHT_PAREN = auto()
@@ -50,14 +46,6 @@ class TokenType(Enum):
     WHILE = auto()
 
     EOF = auto()
-
-
-
-
-
-
-    
-
 
 class Token:
     def __init__(self, type: TokenType, lexeme: str, literal: object, line:int):
@@ -201,21 +189,6 @@ class Scanner:
         token_type = self.KEYWORDS.get(text, TokenType.IDENTIFIER)
         self.add_token(token_type)
 
-
-# syntax is expression is a binary, grouping, literal, or unary
-# binary is expression, operator, expression
-# unary is operator, expression
-# literal is value
-
-# grammar: function (parameters) strings contained in " "
-# math number operator number
-
-# values are number,string,true/false,nil
-# groupings are ()
-# operators are +,-,*,/
-
-
-
 class Expr:
 
     def accept(self, visitor):
@@ -255,7 +228,6 @@ class Literal(Expr):
 
     def accept(self, visitor):
         return visitor.visit_literal_expr(self)
-
 
 class PrintNode(Expr):
     def __init__(self, expression: Expr):
@@ -302,15 +274,12 @@ class FunCall(Expr):
         self.arglist = arglist # list of arguments
         self.close = close # closing parenthisis?
 
-
 class FunDec(Expr):
     def __init__(self, name, parameters, block):
         self.name = name
         self.parameters = parameters
         self.block = block
 
-
-# identifier is callable
 class Calls(Expr):
     def __init__(self,  fundec):
         self.fundec = fundec
@@ -334,14 +303,6 @@ class Calls(Expr):
 class ReturnNode(Expr):
     def __init__(self):
         super().__init__()
-
-
-
-        
-
-
-
-        
 
 class Parser:
     def __init__(self, tokens: list[Token]):
@@ -424,13 +385,12 @@ class Parser:
             self.consume(TokenType.VAR, "Syntax error: expected var")
             if self.peek().type == TokenType.IDENTIFIER:
                 variable = self.expression()
-                #print(variable)
                 self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
                 if self.had_error:
-                    return variable#, self.had_error
+                    return variable
             else:
                 self.report_error(self.previous(),f"missing identifier after {self.current}")
-                return variable#, self.had_error
+                return variable
             range = self.expression()
             self.consume(TokenType.SEMICOLON, "Syntax error: expect ';' after loop range")
             steps=self.expression()
@@ -443,20 +403,11 @@ class Parser:
                     return
                 forexpr = self.statement()
                 forstatements.append(forexpr)
-            self.consume(TokenType.RIGHT_BRACE, "unclosed for block")  # Consume closing parenthesis
+            self.consume(TokenType.RIGHT_BRACE, "unclosed for block")  
             forstatements.append(steps)
-
-
-
             blocklist=[variable, While(range,forstatements)]
-            # Since this is a block, any variable changes do not affect outside of the block
             return Block(blocklist)
-        
 
-
-        
-        
-        # if statement 
         if self.match(TokenType.IF):
             elsestatements = None
             self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after 'if'.")
@@ -534,8 +485,7 @@ class Parser:
             self.report_error(self.previous(),f"Unmatched right parenthesis at token {self.current}")
             return expr#, self.had_error
         
-        
-        return expr#, self.had_error
+        return expr
 
     def assignment (self) -> Expr:
         left = self.equality()
@@ -717,8 +667,7 @@ class Evaluator():
     def _evaluate(self, expr: Expr):
         if expr is None:
             return None
-
-        # Hard-coded routing based on node type
+        
         if isinstance(expr, Literal):
             
             #print("12:",expr.value)
@@ -825,7 +774,6 @@ class Evaluator():
             return None
         
         elif isinstance(expr, Block):
-            
             block_env = {}
             block_env ["parent"] = self.current
             self.current = block_env
@@ -833,9 +781,6 @@ class Evaluator():
 
                 self._evaluate(statement)
             self.current = self.current["parent"]
-            # restart evaluator with current globals?
-            # end of block
-            # self.globals = save
             return None
 
         elif isinstance(expr, If):
@@ -877,7 +822,6 @@ class Evaluator():
                 except:
                     print("call error")
             print(f"arity: {self.current[expr.calle.value.lexeme].arity()}")
-
             return
 
         elif isinstance(expr,FunDec):
@@ -886,10 +830,6 @@ class Evaluator():
             self.current[expr.name.lexeme]= value
             #print(self.globals)
             return None
-
-
-            
-
 
         raise NotImplementedError(f"Unknown evaluation sequence path for node type: {type(expr)}")
 
@@ -938,19 +878,11 @@ class AstPrinter:
     #         stringvar += "\n"
     #     return stringvar
 
-        
-        
-
-
- 
 class Interpreter:
     def __init__(self):
         self.had_error = False
         self.printer = AstPrinter()
         self.globals = {"parent": None}
-
-
-
 
     def run_file(self, path: str):
         try:
@@ -979,15 +911,13 @@ class Interpreter:
             self.had_error = True
             return
 
-
         evaluator=Evaluator(self.globals)
 
         parser = Parser(tokens)
         statementlist, parse_error = parser.parse()
 
         if not parse_error and statementlist is not None:
-            for statement in statementlist:    
-                #print(f"AST Layout Structure: {self.printer.print(statement)}")
+            for statement in statementlist:
                 evaluator.evaluate(statement)
 
 
