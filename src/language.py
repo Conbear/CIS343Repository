@@ -288,6 +288,55 @@ class If(Expr):
     def accept(self, visitor):
         return visitor.visit_if_expr(self)
 
+class While(Expr):
+    def __init__(self, condition, branch):
+        self.condition = condition
+        self.branch = branch
+
+    def accept(self, visitor):
+        return visitor.visit_while_expr(self)
+
+class FunCall(Expr):
+    def __init__(self,callee, arglist, close):
+        self.calle = callee # function name
+        self.arglist = arglist # list of arguments
+        self.close = close # closing parenthisis?
+
+
+class FunDec(Expr):
+    def __init__(self, name, parameters, block):
+        self.name = name
+        self.parameters = parameters
+        self.block = block
+
+
+# identifier is callable
+class Calls(Expr):
+    def __init__(self,  fundec):
+        self.fundec = fundec
+
+    def call(self, arguments):
+        block_env = {}
+        block_env ["parent"] = self.current
+        self.current = block_env
+        parameters=self.fundec.parameters
+        for param, arg in zip(parameters, arguments):
+            block_env.define(param.lexeme, arg)
+        for statement in self.fundec.block.list:
+
+            self._evaluate(statement)
+        self.current = self.current["parent"]
+
+
+    def arity(self):
+         return len(self.fundec.parameters)
+
+class ReturnNode(Expr):
+    def __init__(self):
+        super().__init__()
+
+
+
         
 
 
@@ -332,15 +381,126 @@ class Parser:
         if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH, TokenType.EQUAL_EQUAL, TokenType.BANG_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL, TokenType.EQUAL):
             self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
             return expr#, self.had_error
+
+        # ?
+        if self.match(TokenType.RETURN):
+            returnning = self.expression()
+            return ReturnNode(returnning)
+        
+        if self.match(TokenType.FUN):
+            # need identifier
+            name = self.consume(TokenType.IDENTIFIER, "Needs identifier")
+            
+            parameterlist = []
+            self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after function name.")
+            while self.peek().type != TokenType.RIGHT_PAREN:
+                if self.peek().type == TokenType.EOF:
+                    self.report_error(self.previous(),"Unclosed parameter group")
+                    return
+                # add identifier to arguments list
+                parameter = self.consume(TokenType.IDENTIFIER, "need parameters")
+                parameterlist.append(parameter)
+                if not self.match(TokenType.COMMA):
+                    break
+            self.consume(TokenType.RIGHT_PAREN, "Syntax error: Expect ')' after parameters")
+            functionstatements = []
+            self.consume(TokenType.LEFT_BRACE, "Syntax error: Expect '{' after parameter group")
+            while self.peek().type != TokenType.RIGHT_BRACE:
+                if self.peek().type == TokenType.EOF:
+                    self.report_error(self.previous(),"Unclosed function block")
+                    return
+                functionexpr = self.statement()
+                functionstatements.append(functionexpr)
+            self.consume(TokenType.RIGHT_BRACE, "unclosed while block")  # Consume closing parenthesis
+            
+            funblock=Block(functionstatements)
+
+            return FunDec(name, parameterlist, funblock)
+
+        if self.match(TokenType.WHILE):
+            self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after 'while'.")
+            condition = self.expression()
+            self.consume(TokenType.RIGHT_PAREN, "Syntax error: Expect ')' after while expression.")
+            whilestatements = []
+            self.consume(TokenType.LEFT_BRACE, "Syntax error: Expect '{' after expression")
+            while self.peek().type != TokenType.RIGHT_BRACE:
+                if self.peek().type == TokenType.EOF:
+                    self.report_error(self.previous(),"Unclosed while block")
+                    return
+                whileexpr = self.statement()
+                whilestatements.append(whileexpr)
+            self.consume(TokenType.RIGHT_BRACE, "unclosed while block")  # Consume closing parenthesis
+            return While(condition,whilestatements)
+
+        if self.match(TokenType.FOR):
+            self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after 'for'.")
+            self.consume(TokenType.VAR, "Syntax error: expected var")
+            if self.peek().type == TokenType.IDENTIFIER:
+                variable = self.expression()
+                #print(variable)
+                self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
+                if self.had_error:
+                    return variable#, self.had_error
+            else:
+                self.report_error(self.previous(),f"missing identifier after {self.current}")
+                return variable#, self.had_error
+            range = self.expression()
+            self.consume(TokenType.SEMICOLON, "Syntax error: expect ';' after loop range")
+            steps=self.expression()
+            self.consume(TokenType.RIGHT_PAREN, "Syntax error: Expect ')' after for expression.")
+            forstatements = []
+            self.consume(TokenType.LEFT_BRACE, "Syntax error: Expect '{' after expression")
+            while self.peek().type != TokenType.RIGHT_BRACE:
+                if self.peek().type == TokenType.EOF:
+                    self.report_error(self.previous(),"Unclosed for block")
+                    return
+                forexpr = self.statement()
+                forstatements.append(forexpr)
+            self.consume(TokenType.RIGHT_BRACE, "unclosed for block")  # Consume closing parenthesis
+            forstatements.append(steps)
+            blocklist=[variable, While(range,forstatements)]
+            return Block(blocklist)
+
+
+        
         
         # if statement 
-        #if self.match(TokenType.IF):
+        if self.match(TokenType.IF):
+            elsestatements = None
+            self.consume(TokenType.LEFT_PAREN, "Syntax error: Expect '(' after 'if'.")
+            condition = self.expression()
+            self.consume(TokenType.RIGHT_PAREN, "Syntax error: Expect ')' after if expression.")
+            ifstatements = []
+            self.consume(TokenType.LEFT_BRACE, "Syntax error: Expect '{' after expression")
+            while self.peek().type != TokenType.RIGHT_BRACE:
+                if self.peek().type == TokenType.EOF:
+                    self.report_error(self.previous(),"Unclosed if block")
+                    return
+                ifexpr = self.statement()
+                ifstatements.append(ifexpr)
+            self.consume(TokenType.RIGHT_BRACE, "unclosed if block")  # Consume closing parenthesis
+            
+            if self.match(TokenType.ELSE):
+                elsestatements = []
+                self.consume(TokenType.LEFT_BRACE, "Syntax error: Expect '{' after 'else'")
+                while self.peek().type != TokenType.RIGHT_BRACE:
+                    if self.peek().type == TokenType.EOF:
+                        self.report_error(self.previous(),"Unclosed else block")
+                        return
+                    elseexpr = self.statement()
+                    elsestatements.append(elseexpr)
+                self.consume(TokenType.RIGHT_BRACE, "unclosed else block")  # Consume closing parenthesis
+            return If(ifstatements,elsestatements,condition)
+
+
+
+
             # needs expression after if
             # needs statement
         
         if self.match(TokenType.VAR):
             if self.peek().type == TokenType.IDENTIFIER:
-                expr = self.assignment()
+                expr = self.expression()
                 #print(expr)
                 self.consume(TokenType.SEMICOLON, "Syntax error: Expect ';' at the end of the statement")
                 if self.had_error:
@@ -349,6 +509,7 @@ class Parser:
             else:
                 self.report_error(self.previous(),f"missing identifier after {self.current}")
                 return expr#, self.had_error
+        
         if self.match(TokenType.LEFT_BRACE):
             statements = []
             while self.peek().type != TokenType.RIGHT_BRACE:
@@ -398,17 +559,11 @@ class Parser:
                 return
         return left
 
-
-        
-
-
     def expression(self) -> Expr:
         if self.match(TokenType.PLUS, TokenType.ASTRIX, TokenType.SLASH, TokenType.EQUAL_EQUAL, TokenType.BANG_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL, TokenType.EQUAL):
             self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
             return
-        return self.equality()
-
-    
+        return self.assignment()
 
     def equality(self)-> Expr:
         expr = self.comparison()
@@ -466,24 +621,41 @@ class Parser:
                 return
             right = self.unary()
             return Unary(operator, right)
-        return self.primary()
+        return self.calls()
+
+    # Not propperly
+    def calls(self):
+        #if self.match(TokenType.IDENTIFIER):
+
+            prim = self.primary()
+            #print(prim)
+            if self.match(TokenType.LEFT_PAREN):
+                expression=[]
+                while self.peek().type != TokenType.RIGHT_PAREN:
+                    express = self.expression()
+                    expression.append(express)
+                    if not self.match(TokenType.COMMA):
+                        break
+                close = self.consume(TokenType.RIGHT_PAREN, "Need ) after arguments")    
+                return FunCall(prim, expression, close) # ?
+            return prim
 
     def primary(self) -> Expr:
         if self.match(TokenType.NUMBER):
             return Literal(self.previous().literal)
-        if self.match(TokenType.IDENTIFIER):
+        elif self.match(TokenType.IDENTIFIER):
             return Literal(self.previous())
-        if self.match(TokenType.TRUE):
+        elif self.match(TokenType.TRUE):
             return Literal(self.previous().lexeme)
-        if self.match(TokenType.FALSE):
+        elif self.match(TokenType.FALSE):
             return Literal(self.previous().lexeme)
-        if self.match(TokenType.STRING):
+        elif self.match(TokenType.STRING):
             return Literal(self.previous().literal)
-        if self.match(TokenType.NIL):
+        elif self.match(TokenType.NIL):
             return Literal("Nil")
         
         
-        if self.match(TokenType.LEFT_PAREN):
+        elif self.match(TokenType.LEFT_PAREN):
             if self.peek().type == TokenType.RIGHT_PAREN:
                 self.report_error(self.previous(),f"empty parenthesis with missing expression at token {self.current}")
                 return
@@ -494,20 +666,21 @@ class Parser:
                 return Grouping(expr)
             
             else:
-                self.report_error(self.previous(),"Unclosed parenthesis")
+                self.report_error(self.previous(),"Unclosed parenthesis with group")
                 return
-        if self.peek().type == TokenType.RIGHT_PAREN:
-            self.report_error(self.previous(),"Unmatched closing parenthesis ) at token 0")
+        elif self.peek().type == TokenType.RIGHT_PAREN:
+            self.report_error(self.previous(),f"Unmatched closing parenthesis ) at token {self.current}")
             return
-        if self.peek().type in (TokenType.PLUS, TokenType.MINUS, TokenType.ASTRIX, TokenType.SLASH):
+        elif self.peek().type in (TokenType.PLUS, TokenType.MINUS, TokenType.ASTRIX, TokenType.SLASH):
             self.report_error(self.previous(),f"Unexpected operator {self.peek().lexeme} at token {self.current} where operand was expected")
             return
         
         else:
-            self.report_error(self.previous(),f"Unexpected character {self.peek().lexeme}")
+
+            self.report_error(self.peek(),f"Unexpected character {self.peek().lexeme}")
+            self.advance()
             return
         
-
     def match(self, *types) -> bool:
         for type in types:
             if self.check(type):
@@ -568,11 +741,6 @@ class Evaluator():
                         return current_local[expr.value.lexeme]
                     else:
                         current_local=current_local["parent"]
-                
-                
-                        
-                    
-                    
             return expr.value
 
         elif isinstance(expr, Grouping):
@@ -620,36 +788,37 @@ class Evaluator():
                 
                 if op_type == TokenType.GREATER:
                     if left > right:
-                        return 1
+                        return True
                     else:
-                        return 0
+                        return False
                 if op_type == TokenType.GREATER_EQUAL:
                     if left >= right:
-                        return 1
+                        return True
                     else:
-                        return 0
+                        return False
                 if op_type == TokenType.LESS:
                     if left < right:
-                        return 1
+                        return True
                     else:
-                        return 0
+                        return False
                 if op_type == TokenType.LESS_EQUAL:
                     if left <= right:
-                        return 1
+                        return True
                     else:
-                        return 0
+                        return False
 
             # Equality Operators
             if op_type == TokenType.EQUAL_EQUAL:
                 if left == right:
-                    return 1
+                    return True
                 else:
-                    return 0
+                    return False
             if op_type == TokenType.BANG_EQUAL:
                 if left != right:
-                    return 1
+                    return True
                 else:
-                    return 0
+                    return False
+
         elif isinstance(expr, PrintNode):
                     value = self._evaluate(expr.expression)
                     # Format booleans cleanly matching your print preferences
@@ -677,6 +846,58 @@ class Evaluator():
             # end of block
             # self.globals = save
             return None
+
+        elif isinstance(expr, If):
+            
+            ifcondition = self._evaluate(expr.condition)
+            if ifcondition == True:
+                for ifstatement in expr.thenbranch:
+
+                    self._evaluate(ifstatement)
+                return
+            elif ifcondition == False:
+                if expr.elsebranch == None:
+                    return
+                else:
+                    for elsestatement in expr.elsebranch:
+
+                        self._evaluate(elsestatement)
+                return
+            else:
+                raise TypeError(f"Condition must be a boolean type.")
+        
+        elif isinstance(expr, While):
+            whilecondition = self._evaluate(expr.condition)
+            while whilecondition == True:
+                for whilestatement in expr.branch:
+                
+                    self._evaluate(whilestatement)
+                whilecondition = self._evaluate(expr.condition)
+            return
+
+        elif isinstance(expr, FunCall):
+            print("Function call entered")
+            print(f"function name stored: {expr.calle.value.lexeme}")
+            if len(expr.arglist) != self.current[expr.calle.value.lexeme].arity():
+                raise TypeError(f"Number of arguments and parameters do not match")
+            else:
+                try:
+                    self.current[expr.calle.value.lexeme].call(expr.arglist)
+                except:
+                    print("call error")
+            print(f"arity: {self.current[expr.calle.value.lexeme].arity()}")
+
+            return
+
+        elif isinstance(expr,FunDec):
+            value=Calls(expr)
+            #print(value)
+            self.current[expr.name.lexeme]= value
+            #print(self.globals)
+            return None
+
+
+            
 
 
         raise NotImplementedError(f"Unknown evaluation sequence path for node type: {type(expr)}")

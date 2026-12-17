@@ -1,0 +1,27 @@
+for (var x = 1; x <= 24; x = x + 1) {
+  if (x == 2) {print(x);}
+  if (x > 2){
+    var rem = x;
+    while (rem >= 2) {
+        var rem = rem - 2;
+        }
+    var dup = 0;
+    if (rem == 0) {}
+    else{
+        for (var i = 3; i * i <= x; i = i + 2) {
+            var rem = x;
+            while (rem >= i) {
+                var rem = rem - i;
+                }
+            if (rem == 0) {}
+            else{
+                if (dup == 0){print(x); dup = 1;}
+                }
+            }
+    if (x < 9){
+        if (rem != 0){print(x);}
+        }
+    }
+  }
+
+}

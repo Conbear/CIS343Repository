@@ -1,0 +1,4 @@
+else{
+    print("pass");
+}
+print("1");
