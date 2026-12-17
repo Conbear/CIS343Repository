@@ -979,56 +979,17 @@ class Interpreter:
             self.had_error = True
             return
 
-        # statements_tokens = []
-        # current_statement = []
-    
-        # for token in tokens:
-        #     if token.type == TokenType.EOF:
-        #         if current_statement:
-        #             current_statement.append(Token(TokenType.EOF, "", None, token.line))
-        #             statements_tokens.append(current_statement)
-        #         break
-        #     current_statement.append(token)
-        #     if token.type == TokenType.SEMICOLON:
-        #         # Anchor synthetic EOF to the exact final line of this statement
-        #         current_statement.append(Token(TokenType.EOF, "", None, token.line))
-        #         statements_tokens.append(current_statement)
-        #         current_statement = []
-
-
-        #parser=Parser(tokens)
-        #st_tree, error_parser = parser.parse()
-        #if error_parser:
-        #    self.had_error = True
-        #    return
-
-        # dictionary to store variables
 
         evaluator=Evaluator(self.globals)
 
-        #for stmt_tokens in statements_tokens:
         parser = Parser(tokens)
         statementlist, parse_error = parser.parse()
-            #print(ast_tree)
 
         if not parse_error and statementlist is not None:
             for statement in statementlist:    
                 #print(f"AST Layout Structure: {self.printer.print(statement)}")
                 evaluator.evaluate(statement)
 
-        #for token in tokens:
-        #    print(token)
-        
-
-        #if isinstance(ast_tree, Expr):
-        #    result_string = self.printer.print(ast_tree)
-        #    print(f"Structure: {result_string}")
-        #else:
-        #    print("Error: Evaluated object is not a structural subclass of Expr.")
-
-        #value = evaluator.evaluate(ast_tree)
-        #if value is not None and not isinstance(ast_tree, PrintNode):
-        #    print(f"Result => {str(value).lower() if isinstance(value, bool) else value}")
 
 
 
