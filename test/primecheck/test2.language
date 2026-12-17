@@ -15,9 +15,9 @@ for (var x = 1; x <= 30; x = x + 1) {
                 }
             if (rem == 0) {found = 1;}
             }
-        if (rem != 0){
-            if (found != 1) {print(x);}
+    if (rem != 0){
+        if (found != 1) {print(x);}
             }
-        }
     }
   }
+}
