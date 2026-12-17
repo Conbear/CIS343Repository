@@ -5,7 +5,7 @@ for (var x = 1; x <= 30; x = x + 1) {
     while (rem >= 2) {
         var rem = rem - 2;
         }
-    var dup = 0;
+    var found = 0;
     if (rem == 0) {}
     else{
         for (var i = 3; i * i <= x; i = i + 2) {
@@ -13,15 +13,11 @@ for (var x = 1; x <= 30; x = x + 1) {
             while (rem >= i) {
                 var rem = rem - i;
                 }
-            if (rem == 0) {}
-            else{
-                if (dup == 0){print(x); dup = 1;}
-                }
+            if (rem == 0) {found = 1;}
             }
-    if (x < 9){
-        if (rem != 0){print(x);}
+        if (rem != 0){
+            if (found != 1) {print(x);}
+            }
         }
     }
   }
-
-}
