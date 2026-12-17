@@ -358,19 +358,6 @@ class Parser:
             statementlist.append(self.statement())
         return statementlist, self.had_error
 
-            #if token.type == TokenType.EOF:
-            #    if current_statement:
-            #        current_statement.append(Token(TokenType.EOF, "", None, token.line))
-            #         statements_tokens.append(current_statement)
-            #     break
-            # current_statement.append(token)
-            # if token.type == TokenType.SEMICOLON:
-            #     # Anchor synthetic EOF to the exact final line of this statement
-            #     current_statement.append(Token(TokenType.EOF, "", None, token.line))
-            #     statements_tokens.append(current_statement)
-            #     current_statement = []
-
-
 
     def report_error(self, token: Token, message: str):
             self.had_error = True
@@ -382,7 +369,7 @@ class Parser:
             self.report_error(self.previous(),f"missing left operand before {self.previous().lexeme} at token {self.current}")
             return expr#, self.had_error
 
-        # ?
+        # not implimented
         if self.match(TokenType.RETURN):
             returnning = self.expression()
             return ReturnNode(returnning)
@@ -458,8 +445,13 @@ class Parser:
                 forstatements.append(forexpr)
             self.consume(TokenType.RIGHT_BRACE, "unclosed for block")  # Consume closing parenthesis
             forstatements.append(steps)
+
+
+
             blocklist=[variable, While(range,forstatements)]
+            # Since this is a block, any variable changes do not affect outside of the block
             return Block(blocklist)
+        
 
 
         
@@ -623,7 +615,6 @@ class Parser:
             return Unary(operator, right)
         return self.calls()
 
-    # Not propperly
     def calls(self):
         #if self.match(TokenType.IDENTIFIER):
 
